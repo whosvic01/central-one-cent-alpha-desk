@@ -1,0 +1,33 @@
+{
+  "name": "central-one-cent-alpha-desk",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CENTRAL: a budget-aware Vercel AI SDK alpha desk that pays for its own data via x402 (Blockchain IQ, USDC on Base)",
+  "license": "MIT",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "brief": "tsx src/index.ts brief",
+    "dry-run": "BIQ_DRY_RUN=1 tsx src/index.ts brief",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "desk": "tsx src/index.ts desk",
+    "catalog": "tsx src/index.ts catalog"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^4.0.139",
+    "@x402/evm": "^2.34.0",
+    "@x402/fetch": "^2.34.0",
+    "ai": "^7.1.5",
+    "viem": "^2.58.13",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
