@@ -69,9 +69,15 @@ export function formatDeskReport(args: {
   out.push("");
   out.push("  DATA BOUGHT");
   for (const result of results) {
-    const tag = result.dryRun ? "dry-run, $0 paid" : `paid ${money(result.paidUsd)}`;
+    const tag = result.cacheHit
+      ? "cache hit, $0 paid"
+      : result.dryRun ? "dry-run, $0 paid" : `paid ${money(result.paidUsd)}`;
     out.push(`  ▸ ${result.resource.title} — quoted ${money(result.quotedUsd)}, ${tag}` +
-      (result.txHash ? `, tx ${result.txHash}` : ""));
+      (result.txHash ? `, tx ${result.txHash}` : "") +
+      (result.guard ? ` · guard ${result.guard.verdict}` : "") +
+      (result.framing.suspicious
+        ? ` · ⚠ ${result.framing.flags.length} injection flag(s): ${result.framing.flags.map((f) => f.pattern).join(", ")}`
+        : ""));
     for (const line of summarizePayload(result.data)) out.push(`      ${line}`);
   }
   if (answer) {

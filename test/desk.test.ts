@@ -13,7 +13,7 @@ function paymentRequiredHeader(amountBaseUnits: string): string {
   return Buffer.from(JSON.stringify({
     x402Version: 2,
     accepts: [
-      { scheme: "exact", network: "eip155:8453", amount: amountBaseUnits },
+      { scheme: "exact", network: "eip155:8453", amount: amountBaseUnits, asset: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", payTo: "0x617dA9383fbA67e86137BC4924b8b7E400fB7C9e" },
       { scheme: "exact", network: "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp", amount: amountBaseUnits },
     ],
   })).toString("base64");

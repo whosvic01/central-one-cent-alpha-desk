@@ -8,6 +8,8 @@
  * produced and renders an auditable receipt at the end of a session.
  */
 
+import { createHash } from "node:crypto";
+
 export interface LedgerEntry {
   /** ISO timestamp of the call. */
   at: string;
@@ -22,6 +24,43 @@ export interface LedgerEntry {
   /** Settlement tx hash, when the facilitator returned one. */
   txHash: string | null;
   dryRun: boolean;
+  /** Served from the anti-burn cache at $0. */
+  cacheHit?: boolean;
+  /** Free-text audit note (cache hit, guard verdict, framing flags). */
+  note?: string;
+  /** Hash of the previous entry; genesis is 64 zeroes. */
+  prevHash: string;
+  /** sha256(prevHash + canonical entry). Tamper-evident chain link. */
+  hash: string;
+}
+
+export const GENESIS_HASH = "0".repeat(64);
+
+/** Canonical form hashed into the chain: every field except `hash`. */
+function canonical(entry: Omit<LedgerEntry, "hash">): string {
+  return JSON.stringify([
+    entry.at, entry.resource, entry.path, entry.quotedUsd, entry.paidUsd,
+    entry.txHash, entry.dryRun, entry.cacheHit ?? false, entry.note ?? "",
+    entry.prevHash,
+  ]);
+}
+
+export function hashEntry(entry: Omit<LedgerEntry, "hash">): string {
+  return createHash("sha256").update(entry.prevHash + canonical(entry)).digest("hex");
+}
+
+/**
+ * Verify a ledger chain end to end. Any edited, reordered, inserted,
+ * or deleted entry breaks a link and is reported by index.
+ */
+export function verifyLedger(entries: LedgerEntry[]): { ok: boolean; brokenAt: number | null } {
+  let prev = GENESIS_HASH;
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (e.prevHash !== prev || e.hash !== hashEntry(e)) return { ok: false, brokenAt: i };
+    prev = e.hash;
+  }
+  return { ok: true, brokenAt: null };
 }
 
 export class BudgetExceededError extends Error {
@@ -78,10 +117,23 @@ export class SpendLedger {
     }
   }
 
-  record(entry: Omit<LedgerEntry, "at"> & { at?: string }): LedgerEntry {
-    const full: LedgerEntry = { at: entry.at ?? new Date().toISOString(), ...entry };
+  record(
+    entry: Omit<LedgerEntry, "at" | "prevHash" | "hash"> & { at?: string },
+  ): LedgerEntry {
+    const prevHash = this.entries.length ? this.entries[this.entries.length - 1].hash : GENESIS_HASH;
+    const base = { at: entry.at ?? new Date().toISOString(), ...entry, prevHash };
+    const full: LedgerEntry = { ...base, hash: hashEntry(base) };
     this.entries.push(full);
     return full;
+  }
+
+  /** Tamper check over this session's chain. */
+  verify(): { ok: boolean; brokenAt: number | null } {
+    return verifyLedger(this.entries);
+  }
+
+  get cacheHitCount(): number {
+    return this.entries.filter((e) => e.cacheHit).length;
   }
 
   /** One-line auditable summary, e.g. for the end of a desk report. */
@@ -90,7 +142,9 @@ export class SpendLedger {
     return (
       `${calls} call${calls === 1 ? "" : "s"} · quoted $${this.quotedUsd.toFixed(4)} · ` +
       `paid $${this.spentUsd.toFixed(4)} · budget $${this.budgetUsd.toFixed(2)} · ` +
-      `remaining $${this.remainingUsd.toFixed(4)}`
+      `remaining $${this.remainingUsd.toFixed(4)}` +
+      (this.cacheHitCount ? ` · ${this.cacheHitCount} cache hit${this.cacheHitCount === 1 ? "" : "s"} ($0)` : "") +
+      ` · chain ${this.verify().ok ? "verified" : "BROKEN"}`
     );
   }
 

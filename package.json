@@ -1,6 +1,6 @@
 {
   "name": "central-one-cent-alpha-desk",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "description": "CENTRAL: a budget-aware Vercel AI SDK alpha desk that pays for its own data via x402 (Blockchain IQ, USDC on Base)",

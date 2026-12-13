@@ -4,6 +4,8 @@ import { SpendLedger } from "./ledger.js";
 import { planSpend } from "./planner.js";
 import { formatDeskReport } from "./report.js";
 import { runDesk } from "./agent.js";
+import { ResponseCache } from "./cache.js";
+import type { PaidResult } from "./biq.js";
 
 const dryRun = process.env.BIQ_DRY_RUN === "1";
 const [command, ...rest] = process.argv.slice(2);
@@ -15,6 +17,7 @@ async function main(): Promise<void> {
   if (command === "brief" || command === undefined) {
     const result = await fetchMarketBrief({ dryRun });
     console.log(JSON.stringify(result.data, null, 2));
+    if (result.guard) console.log(`[guard] ${result.guard.verdict} — ${result.guard.detail}`);
     console.log(
       result.dryRun
         ? "\n[dry-run] Payment requirements verified. Nothing signed, nothing paid."
@@ -31,8 +34,9 @@ async function main(): Promise<void> {
     const ledger = new SpendLedger(budgetUsd);
     const plan = planSpend(question, { budgetUsd });
     const results = [];
+    const cache = new ResponseCache<PaidResult>();
     for (const resource of plan.buy) {
-      results.push(await fetchPaidResource(resource, { dryRun, ledger }));
+      results.push(await fetchPaidResource(resource, { dryRun, ledger, cache }));
     }
     console.log(formatDeskReport({ question, plan, results, ledger }));
     return;
